@@ -1,5 +1,5 @@
 // WOX 오프라인 캐시. 앱 파일을 고치면 VERSION을 올린다.
-const VERSION = 'wox-v52';
+const VERSION = 'wox-v53';
 const ASSETS = [
   './',
   'index.html',
