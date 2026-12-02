@@ -2,7 +2,7 @@
 
 /* 화면(index.html)과 코드(app.js) 버전이 섞여 받아졌으면 한 번 새로고침한다.
    배포할 때마다 BUILD, index.html의 wox-build, sw.js의 VERSION을 같이 올린다. */
-const BUILD = 'v55';
+const BUILD = 'v57';
 (function checkBuild() {
   const m = document.querySelector('meta[name="wox-build"]');
   if ((m && m.content) === BUILD) return;
@@ -576,7 +576,7 @@ function showHelp() {
     '· 선택 후 Z 주석 · X 빈칸 · C 빈칸+주석 · A 메모(바로 보임) · D 형광펜 · Q 가림막 · Esc 취소',
     '· 드래그 후 Shift+드래그: 영역 추가 → 한 묶음으로 만들어져 한 번에 열리고 닫힘',
     '· 주석 입력: Enter 저장 · Shift+Enter 줄바꿈',
-    '· ` 또는 S 체크칸 추가 → 고정: S = V 네모 · X = X 네모 · ` / Enter = 빈 네모 · A 100%↔200% · Ctrl+Z 되돌리기',
+    '· ` 또는 S 체크칸 추가 → 고정: S · ` · Enter = V 네모, X = X 네모, E = E 네모 · A 100%↔200% · Ctrl+Z 되돌리기',
     '',
     '· ↶ 되돌리기',
     '· 데이터는 폰 안에만 저장돼요. 메뉴에서 가끔 백업하세요.',
@@ -1414,7 +1414,12 @@ function endResize(keep) {
   if (keep) { saveMarks(); toast('크기를 바꿨어요', 1500); }
 }
 
-$('#btn-move-ok').onclick = () => (V.resizing ? endResize(true) : endMoveCheck(true));
+$('#btn-move-ok').onclick = () => {
+  if (V.resizing) { endResize(true); return; }
+  const it = V.moving && byId(V.moving.id);
+  if (V.moving && V.moving.isNew && it && it.type === 'check') it.state = 1; // [고정] 버튼도 새 네모는 V
+  endMoveCheck(true);
+};
 
 // 새 체크칸: 화면 가운데에 만들고 바로 이동 모드 (위치 잡고 Enter 고정 / Esc 취소)
 function addCheckAndMove() {
@@ -1977,14 +1982,14 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault();
       if (!e.repeat) {
         const it = byId(V.moving.id);
-        if (e.code === 'KeyS' && V.moving.isNew && it && it.type === 'check') it.state = 1; // 새 네모를 S로 고정 → V 표시
+        if (V.moving.isNew && it && it.type === 'check') it.state = 1; // 새 네모를 고정하면 기본 V 표시
         endMoveCheck(true);
       }
     }
     else if (e.key === 'Escape') { e.preventDefault(); endMoveCheck(false); }
-    else if (e.code === 'KeyX' && !e.repeat) { // 체크칸이면 X 표시를 넣고 그 자리에 고정
+    else if ((e.code === 'KeyX' || e.code === 'KeyE') && !e.repeat) { // 체크칸이면 X·E 표시를 넣고 그 자리에 고정
       const it = byId(V.moving.id);
-      if (it && it.type === 'check') { e.preventDefault(); it.state = 3; endMoveCheck(true); }
+      if (it && it.type === 'check') { e.preventDefault(); it.state = e.code === 'KeyX' ? 3 : 4; endMoveCheck(true); }
     }
     else if (arrows[e.key]) { e.preventDefault(); nudgeCheck(...arrows[e.key]); }
     return;
