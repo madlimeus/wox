@@ -2,7 +2,7 @@
 
 /* 화면(index.html)과 코드(app.js) 버전이 섞여 받아졌으면 한 번 새로고침한다.
    배포할 때마다 BUILD, index.html의 wox-build, sw.js의 VERSION을 같이 올린다. */
-const BUILD = 'v54';
+const BUILD = 'v55';
 (function checkBuild() {
   const m = document.querySelector('meta[name="wox-build"]');
   if ((m && m.content) === BUILD) return;
@@ -576,7 +576,7 @@ function showHelp() {
     '· 선택 후 Z 주석 · X 빈칸 · C 빈칸+주석 · A 메모(바로 보임) · D 형광펜 · Q 가림막 · Esc 취소',
     '· 드래그 후 Shift+드래그: 영역 추가 → 한 묶음으로 만들어져 한 번에 열리고 닫힘',
     '· 주석 입력: Enter 저장 · Shift+Enter 줄바꿈',
-    '· ` 또는 S 체크칸 추가 (` 또는 S로 고정, X로 고정하면 X 표시 네모) · A 100%↔200% · Ctrl+Z 되돌리기',
+    '· ` 또는 S 체크칸 추가 → 고정: S = V 네모 · X = X 네모 · ` / Enter = 빈 네모 · A 100%↔200% · Ctrl+Z 되돌리기',
     '',
     '· ↶ 되돌리기',
     '· 데이터는 폰 안에만 저장돼요. 메뉴에서 가끔 백업하세요.',
@@ -1973,7 +1973,14 @@ document.addEventListener('keydown', (e) => {
   if (V.moving) {
     const step = e.shiftKey ? 0.01 : 0.002;
     const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    if (e.key === 'Enter' || e.code === 'Backquote' || e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) endMoveCheck(true); } // ` · S · Enter 고정 (꾹 눌러 반복되는 건 무시)
+    if (e.key === 'Enter' || e.code === 'Backquote' || e.code === 'KeyS') { // ` · S · Enter 고정 (꾹 눌러 반복되는 건 무시)
+      e.preventDefault();
+      if (!e.repeat) {
+        const it = byId(V.moving.id);
+        if (e.code === 'KeyS' && V.moving.isNew && it && it.type === 'check') it.state = 1; // 새 네모를 S로 고정 → V 표시
+        endMoveCheck(true);
+      }
+    }
     else if (e.key === 'Escape') { e.preventDefault(); endMoveCheck(false); }
     else if (e.code === 'KeyX' && !e.repeat) { // 체크칸이면 X 표시를 넣고 그 자리에 고정
       const it = byId(V.moving.id);
