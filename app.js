@@ -2,7 +2,7 @@
 
 /* 화면(index.html)과 코드(app.js) 버전이 섞여 받아졌으면 한 번 새로고침한다.
    배포할 때마다 BUILD, index.html의 wox-build, sw.js의 VERSION을 같이 올린다. */
-const BUILD = 'v57';
+const BUILD = 'v58';
 (function checkBuild() {
   const m = document.querySelector('meta[name="wox-build"]');
   if ((m && m.content) === BUILD) return;
@@ -570,7 +570,7 @@ function showHelp() {
     '',
     '■ PC (마우스 · 키보드)',
     '· 그냥 드래그하면 영역 선택',
-    '· 우클릭: 표시 수정 · 삭제 메뉴 (메뉴에서 Q 위치 이동 · R 크기 조절(메모·빈칸·주석, R·`·S·Enter로 확정) · X X표시/빈칸 추가 · E E표시(네모)/수정 · W 표시 지우기 · E 수정 · Z 주석 달기(빈칸·메모) · D 삭제)',
+    '· 우클릭: 표시 수정 · 삭제 메뉴 (메뉴에서 Q 위치 이동 · C 같은 크기로 복사 → 마우스 올리고 V 붙여넣기 · R 크기 조절(메모·빈칸·주석, R·`·S·Enter로 확정) · X X표시/빈칸 추가 · E E표시(네모)/수정 · W 표시 지우기 · E 수정 · Z 주석 달기(빈칸·메모) · D 삭제)',
     '· 체크칸 우클릭 → 체크칸 이동: 끌어서 옮기고 ` · S · Enter 고정 · Esc 취소 · 방향키 미세조정',
     '· 오른쪽 버튼 누른 채 끌기: 화면 잡고 이동',
     '· 선택 후 Z 주석 · X 빈칸 · C 빈칸+주석 · A 메모(바로 보임) · D 형광펜 · Q 가림막 · Esc 취소',
@@ -1112,6 +1112,7 @@ async function handleLongPress(target) {
     ]);
     if (v === 'move') startMoveCheck(it);
     else if (v === 'resize') startResize(it);
+    else if (v === 'copy') copyMark(it);
     else if (v === 'x') { snapshot(); it.state = 3; renderMarks(it.page); saveMarks(); }
     else if (v === 'e') { snapshot(); it.state = 4; renderMarks(it.page); saveMarks(); }
     else if (v === 'reset') { snapshot(); it.state = 0; renderMarks(it.page); saveMarks(); }
@@ -1120,12 +1121,14 @@ async function handleLongPress(target) {
     const v = await sheet('주석', [
       { label: '주석 위치 이동', value: 'move', key: 'Q' },
       { label: '주석 크기 조절', value: 'resize', key: 'R' },
+      { label: '같은 크기로 복사 (붙여넣기는 V)', value: 'copy', key: 'C' },
       { label: '이 주석에 빈칸 추가', value: 'blank', key: 'X' },
       { label: '주석 수정', value: 'edit', key: 'E' },
       { label: '주석 삭제', value: 'del', cls: 'danger', key: 'D' },
     ]);
     if (v === 'move') startMoveCheck(it);
     else if (v === 'resize') startResize(it);
+    else if (v === 'copy') copyMark(it);
     else if (v === 'blank') {
       // 주석과 같은 자리·크기로 빈칸 → C로 만든 빈칸+주석 쌍과 똑같이 동작
       if (V.items.some((o) => o.type === 'blank' && sameRect(o, it))) { toast('이미 빈칸이 있어요'); return; }
@@ -1145,11 +1148,13 @@ async function handleLongPress(target) {
     const v = await sheet('빈칸', [
       { label: '빈칸 위치 이동', value: 'move', key: 'Q' },
       { label: '빈칸 크기 조절', value: 'resize', key: 'R' },
+      { label: '같은 크기로 복사 (붙여넣기는 V)', value: 'copy', key: 'C' },
       { label: '이 빈칸에 주석 달기', value: 'note', key: 'Z' },
       { label: '빈칸 삭제', value: 'del', cls: 'danger', key: 'D' },
     ]);
     if (v === 'move') startMoveCheck(it);
     else if (v === 'resize') startResize(it);
+    else if (v === 'copy') copyMark(it);
     else if (v === 'note') {
       const text = await promptBox('주석 달기', '', { multiline: true });
       const blanks = groupOf(it).filter((o) => o.type === 'blank');
@@ -1160,10 +1165,12 @@ async function handleLongPress(target) {
   } else if (it.type === 'hl') {
     const v = await sheet('형광펜', [
       { label: '형광펜 위치 이동', value: 'move', key: 'Q' },
+      { label: '같은 크기로 복사 (붙여넣기는 V)', value: 'copy', key: 'C' },
       { label: '형광펜 삭제', value: 'del', cls: 'danger', key: 'D' },
     ]);
     if (v === 'move') startMoveCheck(it);
     else if (v === 'resize') startResize(it);
+    else if (v === 'copy') copyMark(it);
     else if (v === 'del') removeItem(it.id);
   } else if (it.type === 'memo') {
     const grp = groupOf(it);
@@ -1181,6 +1188,7 @@ async function handleLongPress(target) {
     const drop = (x) => { snapshot(); V.items = V.items.filter((o) => o !== x); V.runtime.delete(x.g || x.id); renderMarks(it.page); saveMarks(); };
     if (v === 'move') startMoveCheck(it);
     else if (v === 'resize') startResize(it);
+    else if (v === 'copy') copyMark(it);
     else if (v === 'note' || v === 'blank') {
       // 화면에 보이는 메모 크기에 맞춰 영역을 만들고, 메모와 한 묶음(g)으로 → 옮길 때 같이 움직임
       const r = note || blank ? (({ page, x, y, w, h }) => ({ page, x, y, w, h }))(note || blank) : memoRect(it);
@@ -1311,6 +1319,32 @@ function endMoveCheck(keep) {
   for (const p of pages) renderMarks(p);
   if (keep) { saveMarks(); toast('이 위치에 고정했어요', 1500); }
 }
+/* ---- 복사·붙여넣기 (빈칸·주석·형광펜): 우클릭 C → 마우스를 올리고 V ----
+   같은 자리에 겹친 빈칸+주석 쌍은 함께 복사. 붙여넣기는 마우스 위치를 가운데로 같은 크기 */
+function copyMark(it) {
+  const group = [it, ...V.items.filter((o) => o !== it && ['blank', 'note', 'hl'].includes(o.type) && sameRect(o, it))];
+  V.clip = group.map((o) => ({ type: o.type, w: o.w, h: o.h, dx: o.x - it.x, dy: o.y - it.y, ...(o.text ? { text: o.text } : {}) }));
+  const names = { blank: '빈칸', note: '주석', hl: '형광펜' };
+  toast(`${group.map((o) => names[o.type]).join('+')} 복사 · 붙여넣을 곳에 마우스를 두고 V`, 2600);
+}
+function pasteMark() {
+  if (!V.clip || !V.clip.length) { toast('먼저 빈칸·주석·형광펜을 우클릭 → C로 복사하세요'); return; }
+  const m = V.mouse;
+  const hit = m && document.elementFromPoint(m.x, m.y);
+  const pageEl = hit && hit.closest('.page');
+  if (!pageEl) { toast('PDF 위에 마우스를 올리고 V를 누르세요'); return; }
+  const r = pageEl.getBoundingClientRect();
+  const page = +pageEl.dataset.page;
+  const main = V.clip[0];
+  const cx = (m.x - r.left) / r.width, cy = (m.y - r.top) / r.height;
+  const x0 = clamp(cx - main.w / 2, 0, 1 - main.w), y0 = clamp(cy - main.h / 2, 0, 1 - main.h);
+  addItems(V.clip.map((c) => ({
+    id: uid(), type: c.type, page, w: c.w, h: c.h,
+    x: clamp(x0 + c.dx, 0, 1 - c.w), y: clamp(y0 + c.dy, 0, 1 - c.h), ...(c.text ? { text: c.text } : {}),
+  })));
+}
+scroller.addEventListener('mousemove', (e) => { V.mouse = { x: e.clientX, y: e.clientY }; });
+
 /* ---- 크기 조절 (메모·빈칸·주석): 메뉴 R → 모서리 안쪽 끌기 → ` · S · Enter 확정 / Esc 취소 ----
    메모는 글자까지 같은 비율로(배율 s 저장, 기본 1 → 기존 메모는 그대로). 같은 자리 빈칸+주석 쌍과
    메모에 붙은 주석·빈칸은 함께 바뀐다 */
@@ -2010,6 +2044,7 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'KeyQ') { e.preventDefault(); $('#btn-sel-cover').click(); return; }
     if (e.key === 'Escape') { e.preventDefault(); clearSel(); return; }
   }
+  if (e.code === 'KeyV') { e.preventDefault(); pasteMark(); return; }
   if (e.code === 'KeyA') { e.preventDefault(); toggleZoom(); }
   else if (e.code === 'Backquote' || e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) { clearSel(); addCheckAndMove(); } } // ` 또는 S로 만들고 ` 로 고정
   else if (e.key === 'Escape' && V.checkMode) setCheckMode(false);
